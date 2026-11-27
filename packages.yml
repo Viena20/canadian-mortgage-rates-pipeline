@@ -1,0 +1,5 @@
+# dbt packages. Install with: dbt deps
+# dbt_utils is used by models/schema.yml (expression_is_true test).
+packages:
+  - package: dbt-labs/dbt_utils
+    version: 1.4.1

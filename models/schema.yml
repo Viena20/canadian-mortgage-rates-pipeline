@@ -1,0 +1,76 @@
+# dbt tests for the staging + mart models.
+# Run with: dbt test
+# Every test below must pass. A failing test is a data problem, not a
+# test problem — investigate the Silver load, do not delete the test.
+version: 2
+
+models:
+  - name: stg_rates
+    description: Typed, deduplicated Silver observations.
+    columns:
+      - name: observation_date
+        tests: [not_null]
+      - name: series_code
+        tests: [not_null]
+      - name: rate_pct
+        tests:
+          - not_null
+          # dbt_utils expression_is_true prepends the column name, so the
+          # expression is written as a continuation of it: this checks
+          # rate_pct > 0 and rate_pct <= 30 (a Bank of Canada rate outside
+          # 0–30% is bad data, not a market move).
+          - dbt_utils.expression_is_true:
+              expression: "> 0 and rate_pct <= 30"
+
+  - name: dim_date
+    description: One row per calendar date in the Silver range.
+    columns:
+      - name: date_key
+        tests: [unique, not_null]
+      - name: full_date
+        tests: [unique, not_null]
+
+  - name: dim_rate_type
+    description: One row per Valet series.
+    columns:
+      - name: rate_type_key
+        tests: [unique, not_null]
+      - name: series_code
+        tests: [unique, not_null]
+      - name: rate_category
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["mortgage", "prime", "policy", "other"]
+
+  - name: dim_geography
+    description: Single national row — see the SQL header for why.
+    columns:
+      - name: geography_key
+        tests: [unique, not_null]
+
+  - name: fact_mortgage_rates
+    description: One row per (observation_date, series_code).
+    columns:
+      - name: mortgage_rate_key
+        tests: [unique, not_null]
+      - name: date_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+      - name: rate_type_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_rate_type')
+              field: rate_type_key
+      - name: geography_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_geography')
+              field: geography_key
+      - name: rate_pct
+        tests: [not_null]

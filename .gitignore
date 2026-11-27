@@ -1,0 +1,25 @@
+# Generated data — fetch it with python/ingest.py, do not commit large extracts
+data/bronze/
+# Silver Parquet + watermark are regenerable; the small Silver CSV is
+# committed on purpose (161 rows, public data) so the Snowflake load and
+# the dbt models are reproducible without calling the API.
+data/silver/*.parquet
+data/silver/_watermark.json
+target/
+dbt_packages/
+*.duckdb
+*.duckdb.wal
+
+# Local dbt profile (no credentials, but keep it out of git by convention)
+profiles.yml
+
+# Python
+__pycache__/
+.venv/
+venv/
+*.pyc
+
+# Local run state — never commit
+logs/
+orchestration/airflow_home/
+orchestration/airflow_demo_run.log

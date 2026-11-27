@@ -1,0 +1,30 @@
+# Snowflake target for the mortgage-rates dbt project.
+#
+# HOW TO USE
+#   1. Copy this file to profiles.yml in the project root
+#      (profiles.yml is git-ignored — never commit the real one).
+#   2. Replace every <placeholder> with your own values.
+#   3. Run: dbt build --target snowflake --profiles-dir . --project-dir .
+#
+# AUTH — key pair, NOT password (see SNOWFLAKE_IMPLEMENTATION_GUIDE.md §4.2):
+#   openssl genrsa 2048 | openssl pkcs8 -topk8 -inform PEM -out rsa_key.p8 -nocrypt
+#   openssl rsa -in rsa_key.p8 -pubout -out rsa_key.pub
+#   ALTER USER <user> SET RSA_PUBLIC_KEY='<contents of rsa_key.pub, without the
+#   BEGIN/END lines>';
+#   The private key stays on your own machine only. Never commit it.
+#
+# THREADS — keep at 1. The first run with threads: 4 failed on a 120-second
+# login timeout on a trial account (cold warehouse resume); single-threaded
+# login worked immediately. Verified 2026-11-24: PASS=35 in 20.3s.
+mortgage_rates:
+  target: snowflake
+  outputs:
+    snowflake:
+      type: snowflake
+      account: <your_snowflake_account_identifier>
+      user: <your_snowflake_username>
+      private_key_path: /home/<you>/.snowflake/rsa_key.p8
+      warehouse: LEARNING_WH
+      database: MORTGAGE_DB
+      schema: DBT
+      threads: 1

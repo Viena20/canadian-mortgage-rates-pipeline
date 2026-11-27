@@ -1,0 +1,11 @@
+# COPY to profiles.yml in this folder (git-ignored) and run dbt with
+# --profiles-dir . --project-dir . — or copy to ~/.dbt/profiles.yml and run
+# dbt without --profiles-dir. No credentials: DuckDB is a local file.
+# For Fabric, replace this with a Fabric Warehouse / SQL endpoint profile.
+mortgage_rates:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: target/mortgage_rates.duckdb
+      threads: 4

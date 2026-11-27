@@ -1,0 +1,34 @@
+# dbt sources: Silver is the upstream source for all staging models.
+# In Fabric this source would be the Lakehouse Silver table
+# (e.g. silver_mortgage_rates). Locally it is data/silver/mortgage_rates.csv
+# read directly by dbt-duckdb via external_location — no copy, no seed:
+# `dbt run` reads the CSV the ingest script just wrote.
+# On the Snowflake target, dbt resolves this same logical source as
+# MORTGAGE_DB.SILVER.MORTGAGE_RATES (target database + source name as
+# schema), which is a thin view over the loaded MORTGAGE_RATES_SILVER
+# table — see snowflake/README.md (session 3). The project files do not
+# change per engine; only the profile target does.
+version: 2
+
+sources:
+  - name: silver
+    description: >
+      Cleaned Bank of Canada Valet API observations, written by
+      python/ingest.py. One row per series per observation date.
+      Source of truth is data/silver/mortgage_rates.csv.
+    tables:
+      - name: mortgage_rates
+        description: Tidy long table — observation_date, series_code, series_label, rate_pct, source.
+        # dbt-duckdb reads external_location from the table's meta block.
+        meta:
+          external_location: "data/silver/mortgage_rates.csv"
+        columns:
+          - name: observation_date
+            tests:
+              - not_null
+          - name: series_code
+            tests:
+              - not_null
+          - name: rate_pct
+            tests:
+              - not_null

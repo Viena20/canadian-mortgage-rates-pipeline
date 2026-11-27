@@ -1,0 +1,15 @@
+# Runtime dependencies for python/ingest.py
+# Install with: pip install -r requirements.txt
+# Python 3.10+ recommended. Tested with Python 3.12.
+requests>=2.31.0
+pandas>=2.0.0
+
+# Optional but recommended: enables Parquet output in ingest.py.
+# Without it the script still writes Silver CSV and logs a warning.
+pyarrow>=14.0.0
+
+# Local-only helpers for testing the SQL models without a warehouse.
+# Not needed for ingest.py itself.
+duckdb>=0.10.0
+dbt-core>=1.7.0
+dbt-duckdb>=1.7.0

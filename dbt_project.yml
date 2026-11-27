@@ -1,0 +1,27 @@
+# Minimal dbt project for the mortgage-rates models.
+# This is a starter config, not a production dbt deployment.
+# Local profile example: see profiles.yml.example (DuckDB).
+# For Fabric: point the profile at a Fabric Warehouse / SQL endpoint instead
+# and adjust the date-spine SQL in models/marts/dim_date.sql (see its header).
+name: "mortgage_rates"
+version: "1.0.0"
+config-version: 2
+profile: "mortgage_rates"
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  mortgage_rates:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

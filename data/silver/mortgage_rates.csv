@@ -1,0 +1,162 @@
+observation_date,series_code,series_label,rate_pct,source
+2025-11-19,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2025-11-19,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2025-11-26,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2025-11-26,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2025-12-03,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2025-12-03,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2025-12-10,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2025-12-10,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2025-12-17,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2025-12-17,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2025-12-24,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2025-12-24,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2025-12-31,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2025-12-31,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-01-07,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-01-07,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-01-14,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-01-14,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-01-21,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-01-21,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-01-28,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-01-28,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-02-04,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-02-04,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-02-11,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-02-11,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-02-18,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-02-18,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-02-25,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-02-25,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-03-04,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-03-04,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-03-11,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-03-11,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-03-18,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-03-18,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-03-25,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-03-25,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-04-01,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-04-01,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-04-08,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-04-08,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-04-15,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-04-15,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-04-22,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-04-22,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-04-29,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-04-29,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-05-06,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-05-06,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-05-13,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-05-13,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-05-20,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-05-20,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-05-27,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-05-27,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-06-03,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-06-03,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-06-10,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-06-10,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-06-17,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-06-17,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-06-24,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-06-24,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-07-01,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-07-01,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-07-08,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-07-08,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-07-15,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-07-15,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-07-22,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-07-22,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-07-29,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-07-29,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-08-05,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-08-05,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-08-12,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-08-12,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-08-19,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-08-19,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-08-26,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-08-26,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-09-02,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-09-02,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-09-04,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-07,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-08,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-09,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-09,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-09-09,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-09-10,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-11,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-14,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-15,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-16,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-16,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-09-16,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-09-17,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-18,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-21,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-22,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-23,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-23,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-09-23,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-09-24,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-25,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-28,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-29,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-30,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-09-30,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-09-30,V80691335,"Conventional mortgage, 5-year",6.09,Bank of Canada Valet API
+2026-10-01,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-02,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-05,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-06,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-07,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-07,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-10-07,V80691335,"Conventional mortgage, 5-year",6.19,Bank of Canada Valet API
+2026-10-08,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-09,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-12,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-13,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-14,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-14,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-10-14,V80691335,"Conventional mortgage, 5-year",6.19,Bank of Canada Valet API
+2026-10-15,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-16,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-19,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-20,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-21,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-21,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-10-21,V80691335,"Conventional mortgage, 5-year",6.19,Bank of Canada Valet API
+2026-10-22,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-23,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-26,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-27,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-28,V39079,Target for the overnight rate,2.25,Bank of Canada Valet API
+2026-10-28,V80691311,Prime rate,4.45,Bank of Canada Valet API
+2026-10-28,V80691335,"Conventional mortgage, 5-year",6.19,Bank of Canada Valet API
+2026-10-29,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
+2026-10-30,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
+2026-11-02,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
+2026-11-03,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
+2026-11-04,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
+2026-11-04,V80691311,Prime rate,4.7,Bank of Canada Valet API
+2026-11-04,V80691335,"Conventional mortgage, 5-year",6.19,Bank of Canada Valet API
+2026-11-05,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
+2026-11-06,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
+2026-11-09,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
+2026-11-10,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
+2026-11-11,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
+2026-11-11,V80691311,Prime rate,4.7,Bank of Canada Valet API
+2026-11-11,V80691335,"Conventional mortgage, 5-year",6.19,Bank of Canada Valet API
+2026-11-12,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
+2026-11-13,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
+2026-11-16,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
+2026-11-17,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
+2026-11-18,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
+2026-11-18,V80691311,Prime rate,4.7,Bank of Canada Valet API
+2026-11-18,V80691335,"Conventional mortgage, 5-year",6.19,Bank of Canada Valet API
+2026-11-19,V39079,Target for the overnight rate,2.5,Bank of Canada Valet API
