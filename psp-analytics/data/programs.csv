@@ -1,0 +1,4 @@
+program_id,therapy_area,monthly_cost_cad,copay_cap_cad
+PSP-ONC,Oncology (specialty),4200,900
+PSP-IMM,Immunology (specialty),3100,700
+PSP-NEU,Neurology (specialty),2600,600
