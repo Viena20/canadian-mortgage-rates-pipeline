@@ -1,154 +1,79 @@
-# Canadian Mortgage Rates Pipeline — dbt · Snowflake · Databricks · Airflow
+# Canadian mortgage rates, dbt, and three engines that mostly agree
 
-An end-to-end data-engineering project built from **real public Canadian
-data** (Bank of Canada Valet API). Python ingestion → Bronze / Silver /
-Gold medallion layers → a dbt star schema with 28 automated tests → the
-same models running on **DuckDB, Snowflake, and Databricks**, orchestrated
-by **Airflow**. Built as interview-ready evidence of pipeline thinking —
-not production data, not employer data.
+I built this because I wanted one small pipeline I could run anywhere and actually trust. It pulls mortgage and policy rates from the Bank of Canada's Valet API (free, no key, no drama), lands them, and builds a dbt star schema. The same dbt project runs on DuckDB on my laptop, on Snowflake, and the gold layer also exists in Databricks. Airflow runs the whole thing end to end.
 
-**Status:** portfolio project, actively built Nov 2026. Not affiliated with
-the Bank of Canada, CMLS, or Nesto. No employer data is used anywhere.
+It's a portfolio project. The data is real public data, the pipeline is mine, and nothing here touches my employer's systems.
 
-## Verified results
+## Does it work?
 
-| Check | Result | When |
-|---|---|---|
-| Silver load | **161 rows** (2025-11-19 → 2026-11-19; prime 53, 5-yr mortgage 53, policy 55) | 2026-11-22 |
-| Snowflake SQL star schema | dim_rate_type 3, dim_date 97, dim_geography 1, fact 161; all validations 0 | 2026-11-22 |
-| `dbt build` on **Snowflake** | **PASS=35** (6 models, 28 tests, 1 snapshot), 20.3s | 2026-11-24 |
-| `dbt build` on **DuckDB** (regression) | **PASS=35** | 2026-11-24 |
-| Databricks gold layer | 10/10 notebook cells, Delta tables, validations 0 | 2026-11-20 |
-| Airflow DAG (5 tasks) | all succeeded; ingest → dbt run → snapshot → test → verify | 2026-11-20 |
-| Snowflake native features (clone / Time Travel / COPY INTO) | scripted in `snowflake/session4_native_features.sql`, run pending | — |
+Yes, and I checked more than once because the first Snowflake run failed (more on that below).
 
-## Architecture
+- Silver load: 161 rows. Prime 53, 5-year mortgage 53, policy rate 55. Nov 2025 to Nov 2026.
+- `dbt build` on Snowflake: PASS=35 (6 models, 28 tests, 1 snapshot). DuckDB regression also 35. That was Nov 24.
+- Databricks gold layer: rebuilt and validated Nov 20, reconciliation checks all zero.
+- Airflow: 5 tasks, all green. Ingest, dbt run, snapshot, test, verify.
+- Snowflake clone / Time Travel / COPY INTO: scripted in `snowflake/session4_native_features.sql`. I still owe myself that run, it's on my list.
 
-```mermaid
-flowchart LR
-    API[Bank of Canada<br/>Valet API] --> ING[python/ingest.py<br/>incremental, watermark]
-    ING --> BRZ[Bronze<br/>raw JSON]
-    BRZ --> SLV[Silver<br/>mortgage_rates.csv<br/>161 rows]
-    SLV --> STG[dbt staging<br/>stg_rates, stg_rate_types]
-    STG --> MART[dbt marts — star schema<br/>dim_date, dim_rate_type,<br/>dim_geography, fact_mortgage_rates]
-    MART --> SF[Snowflake<br/>MORTGAGE_DB.DBT]
-    MART --> DB[Databricks<br/>Delta gold, Unity Catalog]
-    MART --> DD[DuckDB<br/>local]
-    ING -.-> AF[Airflow<br/>mortgage_rates_pipeline]
-    AF -.-> STG
-```
+Latest numbers in the repo (Nov 18): 5-year mortgage 6.19%, prime 4.70%, policy rate 2.50%. These are posted rates, not what anyone actually negotiates at a bank counter. The series are national, so `dim_geography` has exactly one row. Canada. I know, a one-row dimension looks silly. Inventing regional splits would look better and be fake, so one row it is.
 
-## Data — real, free, no key
+## The spread thing, because this is where I got stubborn
 
-**Bank of Canada Valet API** — official, free, no registration.
-Docs: https://www.bankofcanada.ca/valet-api-how-to/
+Mortgage rates are weekly. The policy rate is daily. So on any given mortgage observation date, there may or may not be a policy rate that day.
 
-| Series | Label | Frequency |
-|---|---|---|
-| `V80691335` | Conventional mortgage, 5-year | Weekly |
-| `V80691311` | Prime rate | Weekly |
-| `V39079` | Target for the overnight rate (policy rate) | Business daily |
+My rule: spread only exists when both rates exist on the same day. Otherwise NULL.
 
-Latest observations in this repo (2026-11-18): 5-year mortgage **6.19%**,
-prime **4.70%**, policy rate **2.50%**. Posted rates are list rates, not
-contract rates. The series are **national** — there is deliberately no
-lender-level or regional breakdown, so `dim_geography` has exactly one row
-(Canada, national). No lender, borrower, or regional data is invented.
+The easy alternative is forward-fill, carry last week's policy rate forward and pretend. Everyone does it. I don't like it. A forward-filled spread is a number I made up and then forgot I made up. NULL is annoying in a chart and honest in a table, and I'd rather explain a gap than defend a fiction. So the fact table has NULL spreads and I'm fine with that.
 
-## Reproduce it on Snowflake
+## Stuff that broke, kept in the code on purpose
 
-Full step-by-step guide (Chinese):
-[`snowflake/SNOWFLAKE_IMPLEMENTATION_GUIDE.md`](snowflake/SNOWFLAKE_IMPLEMENTATION_GUIDE.md).
-Short version:
+Snowflake's `GENERATOR` wants a literal constant for `ROWCOUNT`. I fed it `datediff(...) + 1` like a reasonable person and got compilation error 001015. The fix is a 10,000-row block filtered down to max_date. It's in `models/marts/dim_date.sql` with a comment, because future me will absolutely try the reasonable thing again.
 
-```sql
--- 1. In Snowsight, run snowflake/full_implementation.sql top to bottom:
---    warehouse + database + Silver load (161 rows) + Gold star schema
---    (3 / 97 / 1 / 161) + validation queries (all expect 0).
---    Load the CSV from data/silver/mortgage_rates.csv (UI or COPY INTO).
-```
+Also: my first Snowflake login timed out at 120 seconds with `threads: 4` on a cold trial warehouse. Single-threaded login worked instantly. Trial warehouses wake up slowly, apparently so do I.
 
-```bash
-# 2. dbt on Snowflake (key-pair auth, no password — see the guide §4):
-cp snowflake/profiles_snowflake.example.yml profiles.yml  # fill in your values
-pip install dbt-core==1.12.7 dbt-snowflake==1.12.5
-dbt build --target snowflake --profiles-dir . --project-dir .
-# Expected: Done. PASS=35 WARN=0 ERROR=0 SKIP=0
-```
+`dim_date.sql` and `fact_mortgage_rates.sql` branch on `target.type` for date functions. I went back and forth on this. One codebase with two small branches, or two clean copies that drift apart in a month? Branches won. The business logic lives in one place.
 
-Or run it locally for free, forever (DuckDB — no account needed):
+The snapshot (`snap_rate_types`) uses a check strategy on series labels. Labels live outside this pipeline, so if the Bank renames a series, I want a new version, not rewritten history. So far it has produced zero new rows. Nothing changed. Correct, if anticlimactic.
+
+## Run it yourself
+
+Local, free, no account:
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python3 python/ingest.py --recent 52        # Bronze JSON + Silver CSV/Parquet
+python3 python/ingest.py --recent 52
 cp profiles.yml.example profiles.yml
 dbt deps --profiles-dir . --project-dir .
-dbt build --profiles-dir . --project-dir .   # Expected: PASS=35
+dbt build --profiles-dir . --project-dir .   # expect PASS=35
 ```
 
-## Design decisions (the interesting parts)
+On Snowflake there's a longer walkthrough in `snowflake/SNOWFLAKE_IMPLEMENTATION_GUIDE.md` (I wrote it in Chinese, that's the language I debug in). Short version: run `snowflake/full_implementation.sql` top to bottom in Snowsight, load `data/silver/mortgage_rates.csv`, then dbt with key-pair auth. No passwords in the repo, the example profile has placeholders only.
 
-- **Spreads are same-day only.** A weekly mortgage observation with no
-  policy observation that day gets a `NULL` spread — no silent
-  forward-fill. A `NULL` spread is honest; an invented one is not.
-- **One model, three engines.** `dim_date.sql` and
-  `fact_mortgage_rates.sql` branch on `target.type` (Snowflake vs DuckDB
-  date functions); the business logic is written once. Switching engines
-  is a profile change, not a rewrite.
-- **Real debugging, kept in the code.** Snowflake's `GENERATOR` requires
-  a literal constant `ROWCOUNT` — a computed `datediff(...) + 1` fails
-  with SQL compilation error 001015. Fixed with a 10,000-row block
-  filtered to `max_date` (see the comment in `models/marts/dim_date.sql`).
-  The first Snowflake login also timed out at 120s with `threads: 4` on a
-  cold trial warehouse; single-threaded login worked immediately.
-- **SCD Type 2 where it matters.** Series labels/categories live outside
-  this pipeline, so `snap_rate_types` snapshots them with a `check`
-  strategy — a label change opens a new version instead of rewriting
-  history. (0 new rows so far: nothing has changed yet, which is the
-  correct result.)
-- **Tests are the contract.** 28 dbt tests (`unique`, `not_null`,
-  `accepted_values`, `relationships`, range check) plus the same checks as
-  plain SQL in `snowflake/full_implementation.sql`. A failing test is a
-  data problem — investigate the load, don't delete the test.
+Series I use, if you want to poke the API yourself:
 
-## Layout
+- `V80691335` conventional mortgage, 5-year, weekly
+- `V80691311` prime rate, weekly
+- `V39079` policy rate, business daily
+
+## Where things are
 
 ```
-README.md                        — this file
-python/ingest.py                 — Valet API → Bronze JSON → Silver CSV/Parquet, incremental
-models/
-  staging/  _sources.yml, stg_rates.sql, stg_rate_types.sql
-  marts/    dim_date.sql, dim_rate_type.sql, dim_geography.sql, fact_mortgage_rates.sql
-  schema.yml                     — 28 dbt tests
-snapshots/snap_rate_types.sql    — SCD Type 2 snapshot (check strategy)
-snowflake/
-  full_implementation.sql        — Sessions 1+2 in one script (setup → Silver → Gold → checks)
-  SNOWFLAKE_IMPLEMENTATION_GUIDE.md — full step-by-step guide
-  star_schema.sql                — Session 2 original SQL
-  session4_native_features.sql   — Session 4: clone / Time Travel / COPY INTO
-  profiles_snowflake.example.yml — dbt Snowflake profile template (placeholders only)
-  README.md                      — per-session run log with dates and row counts
-databricks/                      — Databricks gold-layer port (notebook + notes)
-orchestration/dags/              — Airflow DAG: ingest → dbt run → snapshot → test → verify
-data_quality/checks.sql          — 6 standalone DQ checks (0 failing rows = pass)
-powerbi/POWER_BI_NOTES.md        — semantic model, relationships, DAX measures
-data/silver/mortgage_rates.csv   — committed input data (161 rows, public source)
-.github/workflows/dbt-ci.yml    — CI: ingest + dbt deps/run/test on push / PR
+python/ingest.py          Valet API -> bronze JSON -> silver CSV, incremental with a watermark
+models/staging/           stg_rates, stg_rate_types
+models/marts/             dim_date, dim_rate_type, dim_geography, fact_mortgage_rates
+models/schema.yml         the 28 tests
+snapshots/                SCD Type 2 on series labels
+snowflake/                full script, guide, session logs
+databricks/               gold layer port
+orchestration/dags/       the Airflow DAG
+data_quality/checks.sql   6 standalone checks, zero rows back = pass
+psp-analytics/            separate project, patient support program metrics (synthetic)
 ```
 
-## What this project does not claim
+## What I'm not claiming
 
-- No production pipeline ownership, uptime, or SLAs. dbt / Airflow /
-  Databricks / Snowflake here are **portfolio** experience — verified and
-  runnable, but not production deployments at an employer.
-- No fabricated lender, borrower, loan, or regional data.
-- No forecasting: the fact table stores observed rates and spreads only.
-- No credentials, keys, or personal data in this repo. `profiles.yml`
-  (real values) is git-ignored; only `*.example.yml` templates are committed.
+dbt, Airflow, Databricks and Snowflake in this repo are portfolio experience. Runnable, tested, mine. Not production deployments at an employer, no SLAs, no on-call stories. My production work is Fabric and Power BI at PCL, different repo, different life.
 
-## Author
+No forecasting either. The fact table stores observed rates and spreads. If I could forecast mortgage rates I would not be writing READMEs.
 
-**Yuchen Zhang** — Data Analyst, Business Transformation at PCL
-Construction (Microsoft Fabric Lakehouse, SQL, Python, Power BI, DAX).
-Building toward Analytics Engineering roles in financial data.
+Yuchen Zhang, Richmond BC. Data Analyst at PCL Construction by day, building toward analytics engineering roles in financial data.

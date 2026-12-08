@@ -1,14 +1,10 @@
-# SCD Type 2 snapshot — what this is and how the demo works
+# SCD Type 2 snapshot
 
-## The problem it solves
-`dim_rate_type` holds one row per series (label, category, frequency).
-Those attributes are decided outside this pipeline — the Bank of Canada
-can rename a series, and the category CASE logic in `stg_rate_types` can
-change. A plain table would silently overwrite the old values, and every
-historical report would change meaning without anyone noticing.
+## Why I bothered
+`dim_rate_type` holds one row per series: label, category, frequency. None of those are mine to control. The Bank can rename a series whenever it likes, and my own category CASE logic in `stg_rate_types` might change when I change my mind. A plain table would overwrite the old values and every historical report would quietly change meaning. Nobody notices that kind of breakage until someone asks why last quarter's chart moved.
 
-## The implementation
-`snap_rate_types.sql` is a dbt **snapshot** with:
+## How it works
+`snap_rate_types.sql` is a dbt snapshot:
 - `unique_key = series_code`
 - `strategy = check`, `check_cols = [series_label, rate_category, frequency]`
 
@@ -19,7 +15,7 @@ time, `dbt_valid_to` = NULL = current). This is a **Slowly Changing
 Dimension Type 2**. Facts can then be joined to the dimension version
 that was in effect on the fact's date.
 
-## Reproduce the demo (isolated copy — real data untouched)
+## Try the demo yourself (on a copy, leave the real data alone)
 ```bash
 # 1. copy the project somewhere scratch, excluding .venv and target
 # 2. in the copy, build the baseline (models + tests + snapshot)

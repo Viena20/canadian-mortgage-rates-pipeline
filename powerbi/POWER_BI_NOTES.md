@@ -1,14 +1,10 @@
-# Power BI Semantic Model — Notes
+# Power BI notes
 
-Build this on top of the Gold marts (`fact_mortgage_rates`, `dim_date`,
-`dim_rate_type`, `dim_geography`), not on the raw Silver CSV. The point —
-and the point the CMLS posting makes — is to **move logic upstream into SQL**
-and keep Power BI thin: relationships, slicers, and presentation measures.
+Build the semantic model on the gold marts, not on the silver CSV. I keep logic upstream in SQL and Power BI thin: relationships, slicers, presentation measures. The moment business logic starts living in DAX measures scattered across reports, two reports will disagree and both will look right. I've seen that movie at work, it ends with someone exporting to Excel.
 
 ## Tables to import
 
-Import the marts as tables. Do not import Bronze JSON or Silver directly
-into a report — Silver is the pipeline's working layer, not the model.
+Import the marts. Silver is a working layer, not a model, and bronze JSON in a report is how you end up debugging a chart at 6pm.
 
 | Table | Grain | Role |
 |---|---|---|

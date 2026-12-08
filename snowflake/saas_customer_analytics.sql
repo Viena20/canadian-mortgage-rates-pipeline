@@ -4,7 +4,7 @@
 -- WHAT THIS IS
 --   A customer-analytics data model for a fictional B2B SaaS company that
 --   sells to small home-service businesses (plumbers, landscapers, cleaners,
---   painters, HVAC — the same customer base Jobber serves). It answers the
+--   painters, HVAC — the kind of small operators who run their whole business off a phone). It answers the
 --   questions a Senior BI Engineer is actually asked:
 --     MRR / ARR — how much recurring revenue, and how is it moving?
 --     Logo churn & revenue churn — are we losing customers, or revenue?
@@ -12,13 +12,14 @@
 --     Cohort retention — do newer customer cohorts stick better?
 --     LTV : CAC — is the business acquiring customers profitably?
 --
--- WHY THIS PROJECT EXISTS
---   The hiring-manager evaluation for the Jobber Senior BI Engineer role
---   (2026-11-30) rated the SaaS business domain Weak/missing: no MRR, ARR,
---   churn, retention, CAC or product analytics anywhere in the resume.
---   This project is the honest, demonstrable answer to that gap — built
---   with the same rigour as the mortgage-rates project (star schema,
---   documented grain, validation checks, no silent assumptions).
+-- WHY I BUILT THIS
+--   I kept hitting SaaS BI job posts asking for MRR, churn, NRR, cohort
+--   work, and my resume had none of it. Reading about churn is not the
+--   same as defining it in SQL and being wrong once. My first NRR formula
+--   was wrong, by the way: ending/starting, which quietly includes new
+--   customers and is really MRR growth. The version below excludes new
+--   logos. I left the correction visible in the guide because hiding it
+--   would teach me nothing.
 --
 -- DATA — SYNTHETIC, AND LABELLED AS SUCH
 --   Real companies do not publish customer-level subscription data, so this

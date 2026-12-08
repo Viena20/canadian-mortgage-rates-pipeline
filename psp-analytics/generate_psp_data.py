@@ -1,7 +1,11 @@
-"""Synthetic Patient Support Program (PSP) analytics dataset generator.
-Modelled on public PSP operating concepts (enrollment -> reimbursement/copay ->
-first fill -> adherence/persistency -> discontinuation), NOT on any real patient data.
-Seeded for reproducibility. Outputs CSVs consumed by psp_models.sql (DuckDB/Snowflake-portable).
+"""Makes up 1,230 fake PSP patients so the metric layer has something to chew on.
+
+Flow per patient: enrollment -> benefits check -> copay decision -> first
+fill -> monthly refills -> maybe discontinuation. Parameters are guesses
+informed by how these programs generally run, not by anyone's real data.
+Seeded, so re-running gives the same patients. The adherence_segment_true
+column is the generator's hidden label; models must never read it, it only
+exists so I can check whether my risk score finds the right people.
 """
 import csv, random
 from datetime import date, timedelta
@@ -42,16 +46,16 @@ for month_i in range(18):
         pharm = f"PH-{rng.randint(1,40):02d}"
         enroll_date = m_start + timedelta(days=rng.randint(0,27))
         if enroll_date > END: continue
-        # adherence segment
+        # hidden segment: drives refill behaviour, never exposed to the models
         seg = rng.choices(["adherent","declining","early_drop"], weights=[0.52,0.30,0.18])[0]
         patients.append([patient_id, prog[0], prov, payer, channel, cm, pharm, seg])
-        # funnel: enrollment -> benefits verification -> copay decision -> first fill
+        # funnel. copay approval is the big lever on whether therapy starts, on purpose
         bv_days = max(1, int(rng.gauss(4,2)))
         bv_date = enroll_date + timedelta(days=bv_days)
         copay_applied = rng.random() < 0.82
         copay_date = bv_date + timedelta(days=max(1,int(rng.gauss(3,1.5)))) if copay_applied else None
         copay_approved = copay_applied and (rng.random() < 0.88)
-        # drop-off before first fill
+        # some patients never start. denied copay makes that much more likely
         p_start = 0.86 if copay_approved else (0.55 if copay_applied else 0.62)
         started = rng.random() < p_start
         first_fill = None
@@ -68,7 +72,7 @@ for month_i in range(18):
             copays.append([patient_id, copay_date.isoformat(), "approved" if copay_approved else "denied", amt])
         if not started:
             continue
-        # fills: 30-day supply cycles with segment behaviour
+        # 30-day refill cycles. declining patients stretch their gaps over time, that drift is the signal
         cur = first_fill
         disc_date = None; disc_reason=""
         k=0

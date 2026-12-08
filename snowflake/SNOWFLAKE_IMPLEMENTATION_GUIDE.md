@@ -1,14 +1,8 @@
-# Snowflake 实现指南 — 加拿大房贷利率项目完整版
+# 把房贷项目搬到 Snowflake 上跑一遍
 
-> 这是整个项目在 Snowflake 里从零实现出来的完整步骤。按顺序做，一个新的
-> Snowflake 试用账号大约 30–45 分钟可以全部跑通。所有代码都已经验证过，
-> 不是写出来没跑过的。
->
-> **先说结论（针对你的问题）：** 这个项目不需要一直放在 Snowflake 里展示。
-> 试用期一个月（到 2026-12-22 左右）到期后，Snowflake 账号里的表会消失，
-> 但**代码、数据、验证结果都在这个仓库里**，任何人用下面的步骤都能在
-> 15 分钟内重建出来。所以展示用的载体是 **GitHub 仓库链接**（见最后
-> 「放到个人 profile 里」一节），不是 Snowflake 账号本身。
+这是我自己跑通这个项目时留下的步骤记录，写得细是因为我当时就是靠它一步步对的。新开一个 Snowflake 试用账号，照着走大概 30–45 分钟能全部跑完。代码我都实际跑过，不是写完没验证的那种。
+
+先说一个我纠结过的问题：项目要不要一直挂在 Snowflake 上展示？我的结论是不要。试用期到 2026-12-22 左右就结束了，账号里的表会没。但代码、数据、验证结果都在这个仓库里，谁拿到仓库 15 分钟能重建。所以我展示的是 GitHub 链接，不是 Snowflake 账号。账号会过期，仓库不会，这个道理我想了两天才想通。
 
 ## 项目一张图
 
@@ -35,7 +29,7 @@ Gold 星型模型（两种实现，同一套逻辑）
 验证：dbt build PASS=35（2026-11-24 实测），DuckDB 回归 35/35
 ```
 
-## 0. 准备工作（5 分钟）
+## 开始之前要准备的
 
 | 东西 | 说明 |
 |---|---|
@@ -44,9 +38,9 @@ Gold 星型模型（两种实现，同一套逻辑）
 | 本地 Python 3.10+ | 只在跑 dbt 那一步需要（Session 3）。Session 1、2、4 只用浏览器里的 Snowsight，不用装任何东西。 |
 | 数据文件 | `data/silver/mortgage_rates.csv`（161 行，已包含在仓库里）。**不用重新抓 API**——除非你想看增量抓取的效果，那再跑 `python/ingest.py`。 |
 
-## 1. Session 1 — 建仓、建库、加载 Silver（10 分钟）
+## Session 1：建仓建库，把 Silver 灌进去
 
-全部在 Snowsight（浏览器）里做，不用写代码以外的任何东西。
+这一步全在 Snowsight 里点，不用装东西。我当时就是这么做的，UI 加载其实挺好用的，没必要为了显得高级硬写 COPY INTO。
 
 1. 登录 Snowsight，左下角确认角色是 `ACCOUNTADMIN`（试用账号默认就是）。
 2. 新建一个 SQL Worksheet，粘贴 `snowflake/full_implementation.sql`，先只运行 **Part 0**：
@@ -55,7 +49,7 @@ Gold 星型模型（两种实现，同一套逻辑）
 3. 加载 Silver 表，有两种办法（效果完全一样，任选一种）：
    - **办法 A（UI，我当时用的）：** 左侧 Data → Databases → `MORTGAGE_DB` → `SILVER` → `MORTGAGE_RATES_SILVER` → 右上角 `...` → Load Data → 上传 `data/silver/mortgage_rates.csv` → 勾上 "First row is header" → Load。结果：161 行。
    - **办法 B（COPY INTO，脚本化）：** 把 `full_implementation.sql` 里 Part 1 那段 Way B 的注释取消掉，先在 Snowsight 里把 CSV 上传到 stage（Databases → `MORTGAGE_DB` → `SILVER` → Stages → `RATES_STAGE` → + Files），再运行那段 `COPY INTO`。结果一样是 161 行，而且这个办法本身就是 Session 4 要练的技能。
-4. 运行 **CHECK 1**，对一下数：总数 **161**；三个 series 分别是 **53 / 53 / 55**；日期范围 **2025-11-19 → 2026-11-19**，不重复日期 **97** 个。对不上就先别往下走——一般是 CSV 表头没跳过（多了 1 行）或者文件传错了。
+4. 运行 **CHECK 1**，对一下数：总数 **161**；三个 series 分别是 **53 / 53 / 55**；日期范围 **2025-11-19 → 2026-11-19**，不重复日期 **97** 个。对不上就停在这里查，别往下走。我第一次就是表头没跳过，多了 1 行，查了十分钟。
 
 ## 2. Session 2 — 纯 SQL 建 Gold 星型模型（10 分钟）
 

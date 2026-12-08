@@ -1,23 +1,15 @@
--- dim_date.sql — Kimball date dimension.
--- Grain: one row per calendar date, from the earliest Silver observation
--- to the latest. Surrogate key is YYYYMMDD as an integer (a standard
--- Kimball pattern — stable, human-readable, and portable).
+-- dim_date: one row per calendar date, earliest to latest observation.
+-- Surrogate key is YYYYMMDD as an integer. Boring, readable, portable.
 --
--- Dialect note: the date spine and the date-formatting functions branch
--- on target.type below. DuckDB uses generate_series() + strftime();
--- Snowflake uses GENERATOR + DATEADD and TO_CHAR / MONTHNAME / DAYNAME /
--- DAYOFWEEK (DAYNAME returns the abbreviated name on Snowflake).
--- Snowflake quirk (fixed 2026-11-24): GENERATOR's ROWCOUNT must be a
--- literal constant, not a computed expression — passing
--- datediff(...) + 1 fails with SQL compilation error 001015. So the
--- Snowflake spine generates a fixed 10,000-row block (about 27 years
--- of dates) and filters to the observed max_date; the data spans
--- ~100 days, so the constant is far more than enough.
--- Fabric / Spark SQL equivalent: use a numbers table or
---   SELECT DATEADD(day, n, @start) ... ;
--- T-SQL equivalent: a recursive CTE or a tally table.
--- The columns and grain are identical in every dialect.
-
+-- The spine branches on target.type because DuckDB and Snowflake disagree
+-- about date functions and I refuse to maintain two copies of this model.
+--
+-- Snowflake quirk that cost me an evening (2026-11-24): GENERATOR wants a
+-- literal ROWCOUNT. datediff(...) + 1 gives compilation error 001015.
+-- So the Snowflake branch generates a fixed 10,000-row block and filters
+-- to max_date. The data spans about 100 days. 10,000 is overkill and
+-- overkill is fine here.
+--
 with bounds as (
     select
         min(observation_date) as min_date,

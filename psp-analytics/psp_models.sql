@@ -1,6 +1,6 @@
--- PSP Analytics (synthetic): star schema + governed metrics.
--- Portable SQL (DuckDB-verified; Snowflake-compatible with minor date-function swaps).
--- Grain notes and metric definitions are documented in README.md.
+-- PSP star schema + metrics. Runs on DuckDB; Snowflake needs date-function swaps only.
+-- Definitions live in README.md. Short version: PDC denominator never shrinks,
+-- persistency is a 60-day gap rule, and if a metric looks too good I probably broke it.
 
 CREATE OR REPLACE VIEW stg_patients AS SELECT * FROM read_csv_auto('data/patients.csv');
 CREATE OR REPLACE VIEW stg_enrollments AS SELECT * FROM read_csv('data/enrollments.csv', all_varchar=true);
@@ -32,7 +32,7 @@ SELECT patient_id, CAST(fill_date AS DATE) AS fill_date, days_supply, pharmacy_i
        CAST(fill_date AS DATE) + CAST(days_supply AS INTEGER) AS supply_end_date
 FROM stg_fills;
 
--- Day-level coverage with overlap carry-forward handled by distinct covered days.
+-- covered days = distinct calendar days with supply on hand. overlaps carry forward, double-counting a day would inflate PDC
 CREATE OR REPLACE TABLE patient_coverage AS
 WITH windows AS (
   SELECT e.patient_id, e.first_fill_date,
@@ -53,7 +53,7 @@ SELECT w.patient_id,
 FROM windows w LEFT JOIN covered c ON c.patient_id = w.patient_id
 GROUP BY w.patient_id, w.first_fill_date, w.obs_end;
 
--- Persistency: discontinuation date, or first gap > 60 days after supply end.
+-- persistency ends at recorded discontinuation or the first >60d gap after supply runs out, whichever comes first
 CREATE OR REPLACE TABLE patient_persistency AS
 WITH ordered AS (
   SELECT patient_id, fill_date, supply_end_date,
@@ -79,8 +79,8 @@ SELECT e.patient_id,
 FROM fact_enrollment e LEFT JOIN gap_disc g ON g.patient_id = e.patient_id
 WHERE e.first_fill_date IS NOT NULL;
 
--- Fixed-window PDC (standard adherence definition): denominator is the full
--- 180/365-day window from first fill, regardless of discontinuation.
+-- fixed-window PDC. denominator is the full 180/365 days from first fill even if the
+-- patient quit at day 40. my first version shrank the window and flattered everyone
 CREATE OR REPLACE TABLE patient_pdc_fixed AS
 WITH windows AS (
   SELECT patient_id, first_fill_date,

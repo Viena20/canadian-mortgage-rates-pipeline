@@ -1,45 +1,32 @@
 """
-Ingest Canadian mortgage / policy rates from the Bank of Canada Valet API.
+Pulls mortgage/policy rates from the Bank of Canada Valet API into bronze/silver.
 
-Source (official, free, no key, no registration):
-    https://www.bankofcanada.ca/valet-api-how-to/
-    Base URL: https://www.bankofcanada.ca/valet/
+Series (checked live 2026-11-17):
+  V80691335  5-year conventional mortgage (weekly)
+  V80691311  prime rate (weekly)
+  V39079     policy rate (business daily)
 
-Series used — verified live 2026-11-17:
-    V80691335  Conventional mortgage, 5-year
-               "The interest rate for a 5-year conventional mortgage
-               offered by chartered banks in Canada." (weekly)
-    V80691311  Prime rate
-               "The prime lending rate ... used as a base to determine
-               interest rates for loan products." (weekly)
-    V39079     Target for the overnight rate (business daily)
-               "Also called the policy interest rate." (business daily)
+What happens here: GET the JSON, dump it untouched into data/bronze/, then
+parse it into a tidy long table (one row per series per date). Weekly and
+daily series keep their own dates. I deliberately do not join or
+interpolate them at this layer, spreads are a modelling decision and they
+belong in dbt where I can see them.
 
-What this script does (Bronze -> Silver, medallion style):
-    1. GET observations as JSON from the Valet API.
-    2. Write the raw response untouched to data/bronze/ (Bronze layer).
-    3. Parse it into a tidy long table:
-           observation_date | series_code | series_label | rate_pct | source
-       One row per series per date. Weekly and daily series keep their
-       own dates — they are NOT joined or interpolated here.
-    4. Validate every row (parseable date, numeric rate, plausible range).
-       Invalid rows are logged and dropped, never silently fixed.
-    5. Incremental load: read the existing Silver file, keep its watermark
-       (max observation_date per series), and append ONLY new
-       (observation_date, series_code) pairs. Re-running is a safe no-op.
-    6. Write Silver as CSV (always) and Parquet (if pyarrow is installed).
+Rows that fail validation (bad date, non-numeric rate, rate outside a
+plausible range) get logged and dropped. Never silently repaired. A
+repaired rate is a rate I invented.
 
-Posted rates are list rates, not contract rates and not what any
-individual borrower paid. No lender, borrower, loan, or regional data
-is invented here — the API returns national series only.
+Incremental: reads the existing silver file, keeps a watermark per series
+(max observation_date), appends only new (date, series) pairs. Running it
+twice is a no-op, which is the only acceptable behaviour for an ingest
+script I might run half-asleep.
+
+Posted rates are list rates, not contract rates. National series only,
+there is no lender or regional data in the API and I am not inventing any.
 
 Usage:
-    pip install -r requirements.txt
-    python3 python/ingest.py --recent 52
-    python3 python/ingest.py --start-date 2024-01-01 --end-date 2026-11-17
-    python3 python/ingest.py --recent 10 --out-dir data
-
-Exit codes: 0 = success (including "0 new rows"), 1 = API / parse failure.
+  python3 python/ingest.py --recent 52
+  python3 python/ingest.py --start-date 2024-01-01 --end-date 2026-11-17
 """
 
 from __future__ import annotations

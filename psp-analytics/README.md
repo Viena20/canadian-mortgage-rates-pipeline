@@ -1,59 +1,44 @@
-# Patient Support Program (PSP) Analytics — Access, Adherence & Drop-off Risk
+# Patient support program analytics (synthetic data, real metric definitions)
 
-**Synthetic dataset, built for portfolio purposes. No real patient data.**
-Modelled on public Patient Support Program operating concepts used by Canadian PSP
-providers (enrollment → benefits verification → copay decision → first fill →
-adherence/persistency → discontinuation), with data unified across CRM-style
-enrollment records, pharmacy dispensing, copay claims, patient touchpoints, and
-adverse-event reports — the same source families a PSP analytics platform
-(e.g., a "single source of truth" over CRM + pharmacy + clinic + copay) joins.
+I wanted to understand how patient support programs actually get measured, so I built one. Not a real one. The patients are made up, I generated them with a seeded Python script, and every parameter is sitting in `generate_psp_data.py` where you can argue with it.
 
-## What it demonstrates
-- Star-schema dimensional modeling over multi-source program data (SQL)
-- Governed metric definitions: enrollment funnel conversion, time-to-therapy,
-  fixed-window PDC adherence, 60-day-gap persistency, AE 24h reporting compliance,
-  copay spend per retained patient-month (ROI proxy)
-- A rule-based drop-off risk score built only from early signals, validated
-  against observed discontinuation (monotonic risk bands)
-- Data-quality gate: 6 checks (grain, orphans, PDC bounds, funnel monotonicity,
-  discontinuation ordering, AE delay sanity) — all pass
+What I cared about was the metric layer. PSP reporting joins enrollment records, pharmacy dispensing, copay decisions, patient touchpoints and adverse-event reports, and then someone has to answer: how many patients actually started therapy, how long did it take, are they staying on it, and who's about to drop off. Those questions have standard definitions in pharma analytics and I wanted to implement them properly instead of vibes.
 
-## Data (seeded generator, `generate_psp_data.py`)
-1,230 synthetic patients · 3 specialty programs · 18 months (Jan 2025–Jun 2026)
-6,755 dispensing records · 989 copay decisions · 13,257 touchpoints · 316 AE reports.
-Patients follow latent adherence segments (adherent / declining / early-drop);
-the segment label is used only to validate the risk score, never as a model input.
+## The definitions I refused to fudge
 
-## Metric definitions (the governed layer)
-- **Time-to-therapy**: days from enrollment to first fill (median).
-- **PDC-180 / PDC-365**: covered days (distinct days with supply on hand, overlaps
-  carried forward) divided by the fixed 180/365-day window from first fill —
-  denominator does not shrink at discontinuation. Adherent = PDC ≥ 0.80.
-  Only patients whose full window is observable are included.
-- **Persistency**: days from first fill to recorded discontinuation or the first
-  >60-day gap after supply end, whichever is earlier. 6/12-month rates are
-  cohort-corrected (denominator = patients with a fully observable window).
-- **Drop-off risk score** (early signals only): copay denied +2; first refill
-  late >10d +2 (>4d +1); missed-touchpoint rate >25% +2 (>12% +1);
-  adverse event in first 90 days +1; patient self-enrollment +1.
+**PDC with a fixed denominator.** Proportion of days covered over 180 or 365 days from first fill. The denominator stays 180 even if the patient quits at day 40. The lazy version shrinks the window at discontinuation and suddenly everyone looks adherent. That version is cheating and it's everywhere. Mine doesn't shrink. Overlaps carry forward, covered days are distinct days, adherent means PDC ≥ 0.80.
 
-## Results on the synthetic data (DuckDB-verified, `run_analysis.py`)
-- Therapy start rate: **78–80%** by program; median time-to-therapy **10 days**
-- Copay approval lifts start rate: **85.7%** approved vs **56.4%** denied
-- Adherence: PDC-180 adherent ≈ **67%**; PDC-365 adherent **47–55%**
-- Persistency: **81–86%** at 6 months, **~70%** at 12 months (cohort-corrected)
-- AE reporting: **84.8%** within 24h (median delay 14h)
-- Risk bands vs observed discontinuation: high **35.3%** · medium **23.4%** · low **19.9%**
-- Copay spend per retained patient-month: **$62–$106 CAD** by program
+**Persistency with a 60-day gap rule, cohort-corrected.** A patient counts as discontinued at their recorded stop date or after a gap over 60 days past supply end. And the 6/12-month rates only include patients whose full window is actually observable. My first version didn't correct for that and produced a 12-month persistency of 23%, which was really measuring "enrolled recently" more than "quit therapy". Fixed it. It now reads about 70% at 12 months, which at least means what it says.
+
+**Time-to-therapy** is enrollment to first fill, median. Simple. The interesting part is what moves it.
+
+## What came out
+
+1,230 synthetic patients, 3 specialty programs, 18 months. DuckDB runs the whole thing, `run_analysis.py` prints everything below, and the 6 data-quality checks all pass (grain, orphan keys, PDC bounds, funnel ordering, discontinuation ordering, AE delays).
+
+- Therapy start rate 78–80% by program. Median time-to-therapy 10 days.
+- Copay approval is the whole ballgame for starting: 85.7% of approved patients start therapy, 56.4% of denied ones do. If I ran a real program I'd spend my time on the denied-and-never-started list before touching anything else.
+- Adherence decays the way you'd expect: ~67% adherent at 180 days, 47–55% at 365. The 365 number is the honest one to quote and the less flattering one, which is usually how you can tell.
+- Adverse events: 84.8% reported within 24 hours, median delay 14 hours. The other 15% is where I'd go looking first in a real audit.
+- Copay spend per retained patient-month lands between $62 and $106 CAD depending on program. Crude ROI proxy, I know. It's a denominator with a pulse, not a finance model.
+
+## The drop-off score, and its limits
+
+I built a small rule-based score from early signals only: copay denied, first refill late, missed touchpoints, an adverse event in the first 90 days, self-enrollment. No peeking at future data, the generator's hidden adherence segment is never an input, it's only there so I could check the score against something.
+
+It separates, modestly: high band 35.3% discontinued, medium 23.4%, low 19.9%. Monotonic, not magic. A real program would train a model on real outcomes and probably beat this. But a transparent score a case manager can read in ten seconds has its own value, and I'd rather ship that than a black box nobody trusts enough to act on.
 
 ## Run it
+
 ```bash
 python3 generate_psp_data.py
-python3 run_analysis.py   # DuckDB; SQL is Snowflake-portable with minor date-function swaps
+python3 run_analysis.py
 ```
 
-## Honest limitations
-Synthetic data with documented generation parameters; effect sizes are illustrative,
-not clinical evidence. PDC here assumes fills equal consumption and ignores
-hospitalization immeasurable time. The risk score is a transparent rule set for
-triage, not a trained predictive model.
+SQL is in `psp_models.sql`. It runs on DuckDB; moving it to Snowflake is mostly swapping date functions, the logic doesn't change.
+
+## Where this is weak
+
+Synthetic patients behave the way I told them to, so effect sizes here prove the arithmetic works, not that copay approval causes anything in the real world. PDC assumes a filled prescription gets taken, which anyone who's met a human knows is generous. Hospital days aren't modelled. I kept the limitations in the open because the alternative, a synthetic project dressed up as insight, helps nobody in an interview.
+
+Yuchen Zhang. I do BI and data solutions at PCL Construction; this is me teaching myself healthcare program analytics in public.
