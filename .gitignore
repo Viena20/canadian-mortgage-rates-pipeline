@@ -23,3 +23,4 @@ venv/
 logs/
 orchestration/airflow_home/
 orchestration/airflow_demo_run.log
+GITHUB_PUBLISH_CHECKLIST.md
