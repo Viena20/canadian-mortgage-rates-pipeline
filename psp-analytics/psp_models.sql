@@ -32,7 +32,9 @@ SELECT patient_id, CAST(fill_date AS DATE) AS fill_date, days_supply, pharmacy_i
        CAST(fill_date AS DATE) + CAST(days_supply AS INTEGER) AS supply_end_date
 FROM stg_fills;
 
--- covered days = distinct calendar days with supply on hand. overlaps carry forward, double-counting a day would inflate PDC
+-- covered days = distinct calendar days with supply on hand. Overlapping
+-- supply from an early refill is counted once and does not extend coverage
+-- (stockpiling is not modelled); double-counting a day would inflate PDC.
 CREATE OR REPLACE TABLE patient_coverage AS
 WITH windows AS (
   SELECT e.patient_id, e.first_fill_date,

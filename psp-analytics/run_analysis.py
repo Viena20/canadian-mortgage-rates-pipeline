@@ -18,7 +18,7 @@ def q(title, sql):
 q("DQ checks (expect 0 failures)", """
 SELECT 'fill_grain_dup' AS check_name, COUNT(*) AS failures FROM (SELECT patient_id, fill_date, COUNT(*) c FROM fact_fill GROUP BY 1,2 HAVING c>1)
 UNION ALL SELECT 'orphan_fill_patient', COUNT(*) FROM fact_fill f LEFT JOIN dim_patient p USING(patient_id) WHERE p.patient_id IS NULL
-UNION ALL SELECT 'pdc_out_of_bounds', COUNT(*) FROM patient_coverage WHERE pdc < 0 OR pdc > 1
+UNION ALL SELECT 'pdc_out_of_bounds', COUNT(*) FROM patient_pdc_fixed WHERE (pdc_180 IS NOT NULL AND (pdc_180 < 0 OR pdc_180 > 1)) OR (pdc_365 IS NOT NULL AND (pdc_365 < 0 OR pdc_365 > 1))
 UNION ALL SELECT 'funnel_nonmonotonic', COUNT(*) FROM fact_enrollment WHERE benefits_verification_date < enrollment_date OR (copay_decision_date IS NOT NULL AND copay_decision_date < benefits_verification_date) OR (first_fill_date IS NOT NULL AND first_fill_date < enrollment_date)
 UNION ALL SELECT 'disc_before_first_fill', COUNT(*) FROM fact_enrollment WHERE discontinuation_date IS NOT NULL AND first_fill_date IS NOT NULL AND discontinuation_date < first_fill_date
 UNION ALL SELECT 'ae_negative_delay', COUNT(*) FROM stg_ae WHERE CAST(report_delay_hours AS INTEGER) < 0
@@ -77,15 +77,40 @@ FROM dim_patient p LEFT JOIN patient_coverage c USING(patient_id)
 GROUP BY 1 ORDER BY 2 DESC LIMIT 5
 """)
 
+q("Risk-score population (scored = started therapy; no first fill = not scored)", """
+SELECT
+  SUM(CASE WHEN first_fill_date IS NOT NULL THEN 1 ELSE 0 END) AS scored_patients,
+  SUM(CASE WHEN first_fill_date IS NULL THEN 1 ELSE 0 END) AS excluded_no_first_fill
+FROM fact_enrollment
+""")
+
 q("Drop-off risk score validation (rule-based, early signals only)", """
 WITH first_gap AS (
-  SELECT patient_id, DATE_DIFF('day', supply_end_date, next_fill) AS gap1 FROM (
+  -- gap after the first fill's supply runs out. One-fill patients have no
+  -- next fill, so their gap runs to discontinuation (or the observation
+  -- end, 2026-06-30) instead of silently scoring 0.
+  SELECT t.patient_id,
+    CASE WHEN t.next_fill IS NOT NULL
+      THEN DATE_DIFF('day', t.supply_end_date, t.next_fill)
+      ELSE DATE_DIFF('day', t.supply_end_date,
+             LEAST(COALESCE(e.discontinuation_date, DATE '2026-06-30'), DATE '2026-06-30'))
+    END AS gap1
+  FROM (
     SELECT patient_id, supply_end_date, LEAD(fill_date) OVER (PARTITION BY patient_id ORDER BY fill_date) AS next_fill,
-           ROW_NUMBER() OVER (PARTITION BY patient_id ORDER BY fill_date) AS rn FROM fact_fill) t WHERE rn=1
+           ROW_NUMBER() OVER (PARTITION BY patient_id ORDER BY fill_date) AS rn FROM fact_fill) t
+  JOIN fact_enrollment e USING(patient_id)
+  WHERE t.rn=1
 ),
 touch_rate AS (
-  SELECT patient_id, AVG(CASE WHEN status='missed' THEN 1.0 ELSE 0 END) AS missed_rate, COUNT(*) AS touches
-  FROM stg_touch GROUP BY 1
+  -- early window only: touchpoints within 90 days after first fill.
+  -- Full-history rates leak the future (a patient who quit at day 40
+  -- stops missing calls because the calls stop).
+  SELECT t.patient_id, AVG(CASE WHEN t.status='missed' THEN 1.0 ELSE 0 END) AS missed_rate, COUNT(*) AS touches
+  FROM stg_touch t
+  JOIN fact_enrollment e USING(patient_id)
+  WHERE e.first_fill_date IS NOT NULL
+    AND CAST(t.touch_date AS DATE) BETWEEN e.first_fill_date AND e.first_fill_date + 90
+  GROUP BY 1
 ),
 ae_early AS (
   SELECT DISTINCT a.patient_id FROM stg_ae a JOIN fact_enrollment e USING(patient_id)

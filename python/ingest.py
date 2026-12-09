@@ -70,8 +70,8 @@ log = logging.getLogger("ingest")
 
 
 def parse_args() -> argparse.Namespace:
-    """Parse CLI args. --recent and --start-date/--end-date are mutually exclusive:
-    the Valet API rejects recent_* together with start_date/end_date."""
+    # --recent and --start-date/--end-date are mutually exclusive:
+    # the Valet API rejects recent_* together with start_date/end_date.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--recent",
@@ -109,7 +109,6 @@ def parse_args() -> argparse.Namespace:
 
 
 def fetch_observations(series_codes: list[str], args: argparse.Namespace) -> dict:
-    """GET observations from the Valet API. Returns the parsed JSON dict."""
     codes = ",".join(series_codes)
     url = f"{BASE_URL}/{codes}/json"
     params: dict[str, str | int] = {}
@@ -175,7 +174,7 @@ def parse_to_tidy(payload: dict, series_codes: list[str]) -> pd.DataFrame:
                 log.warning("Dropping non-numeric rate %r for %s on %s", entry.get("v"), code, obs_date)
                 rejected += 1
                 continue
-            if not (RATE_MIN_PCT < rate <= RATE_MAX_PCT):
+            if not (RATE_MIN_PCT <= rate <= RATE_MAX_PCT):
                 log.warning(
                     "Dropping out-of-range rate %.2f%% for %s on %s (expected %.1f-%.1f)",
                     rate, code, obs_date, RATE_MIN_PCT, RATE_MAX_PCT,
@@ -208,8 +207,7 @@ def parse_to_tidy(payload: dict, series_codes: list[str]) -> pd.DataFrame:
 
 
 def load_existing_silver(silver_path: Path) -> pd.DataFrame:
-    """Read the existing Silver CSV if it exists, else an empty frame.
-    This is the watermark source for the incremental load."""
+    # The existing Silver CSV doubles as the watermark source.
     if not silver_path.exists():
         log.info("No existing Silver file at %s — first load.", silver_path)
         return pd.DataFrame(columns=SILVER_COLUMNS)
@@ -231,18 +229,17 @@ def main() -> int:
     bronze_dir.mkdir(parents=True, exist_ok=True)
     silver_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Fetch + Bronze: keep the raw response untouched, with a timestamp.
+    # Bronze: the raw response, untouched, with a timestamp.
     payload = fetch_observations(series_codes, args)
     fetched_at = datetime.now(timezone.utc).isoformat()
     bronze_path = bronze_dir / f"valet_observations_{datetime.now(timezone.utc):%Y%m%d_%H%M%S}.json"
     bronze_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     log.info("Bronze written: %s", bronze_path)
 
-    # 2. Parse + validate -> tidy Silver candidate rows.
     new_df = parse_to_tidy(payload, series_codes)
     log.info("Valid new candidate rows from API: %d", len(new_df))
 
-    # 3. Incremental load: only (date, series) pairs not already in Silver.
+    # Incremental: only (date, series) pairs not already in Silver.
     silver_csv = silver_dir / "mortgage_rates.csv"
     existing = load_existing_silver(silver_csv)
     if existing.empty:
@@ -261,7 +258,7 @@ def main() -> int:
     # Final guard: no duplicates survive into Silver, ever.
     combined = combined.drop_duplicates(subset=["observation_date", "series_code"], keep="last")
 
-    # 4. Write Silver: CSV is the source of truth; Parquet is a bonus.
+    # CSV is the source of truth; Parquet is a bonus.
     combined.to_csv(silver_csv, index=False)
     log.info("Silver CSV written: %s (%d rows, %d new)", silver_csv, len(combined), added)
     try:
@@ -270,7 +267,7 @@ def main() -> int:
     except Exception as exc:  # pyarrow missing, etc. — CSV already saved.
         log.warning("Parquet write skipped (%s). CSV is complete; install pyarrow for Parquet.", exc)
 
-    # 5. Watermark file: what a scheduler / Fabric pipeline would read next run.
+    # Watermark: what a scheduler / Fabric pipeline reads next run.
     watermark = {
         "fetched_at_utc": fetched_at,
         "source": "Bank of Canada Valet API",

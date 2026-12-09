@@ -17,10 +17,10 @@ models:
           - not_null
           # dbt_utils expression_is_true prepends the column name, so the
           # expression is written as a continuation of it: this checks
-          # rate_pct > 0 and rate_pct <= 30 (a Bank of Canada rate outside
-          # 0–30% is bad data, not a market move).
+          # rate_pct >= 0 and rate_pct <= 30 (a Bank of Canada rate outside
+          # 0–30% is bad data, not a market move; 0 itself is allowed).
           - dbt_utils.expression_is_true:
-              expression: "> 0 and rate_pct <= 30"
+              expression: ">= 0 and rate_pct <= 30"
 
   - name: dim_date
     description: One row per calendar date in the Silver range.
@@ -31,17 +31,19 @@ models:
         tests: [unique, not_null]
 
   - name: dim_rate_type
-    description: One row per Valet series.
+    description: One row per Valet series version (SCD Type 2, built from snap_rate_types).
     columns:
       - name: rate_type_key
         tests: [unique, not_null]
       - name: series_code
-        tests: [unique, not_null]
+        tests: [not_null]
       - name: rate_category
         tests:
           - not_null
           - accepted_values:
               values: ["mortgage", "prime", "policy", "other"]
+      - name: valid_from
+        tests: [not_null]
 
   - name: dim_geography
     description: Single national row — see the SQL header for why.

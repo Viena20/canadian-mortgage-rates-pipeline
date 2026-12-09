@@ -9,11 +9,10 @@
 -- Replace {{ ref('stg_rates') }} with your table name if not using dbt.
 
 -- Check 1 — Silver is not empty.
--- Expected: row_count > 0
+-- Expected: 0 failing rows (1 if the load produced nothing).
 select 'check_01_silver_not_empty' as check_name,
-       count(*) as failing_rows
-from {{ ref('stg_rates') }}
-having count(*) = 0;
+       case when count(*) = 0 then 1 else 0 end as failing_rows
+from {{ ref('stg_rates') }};
 
 -- Check 2 — No NULL dates, series, or rates.
 -- Expected: 0
@@ -35,13 +34,14 @@ from (
     having count(*) > 1
 ) dupes;
 
--- Check 4 — Rates in a plausible range (0 < rate <= 30%).
+-- Check 4 — Rates in a plausible range (0 <= rate <= 30%).
 -- Expected: 0. A Bank of Canada rate outside this range is bad data,
--- not a market move.
+-- not a market move. Zero is allowed: a 0% policy rate is a real
+-- (if unhappy) state of the world, and ingest.py accepts it.
 select 'check_04_rates_in_range' as check_name,
        count(*) as failing_rows
 from {{ ref('stg_rates') }}
-where rate_pct <= 0 or rate_pct > 30;
+where rate_pct < 0 or rate_pct > 30;
 
 -- Check 5 — No future-dated observations.
 -- Expected: 0. The API should never return a date after today.

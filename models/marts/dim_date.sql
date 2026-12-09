@@ -7,8 +7,8 @@
 -- Snowflake quirk that cost me an evening (2026-11-24): GENERATOR wants a
 -- literal ROWCOUNT. datediff(...) + 1 gives compilation error 001015.
 -- So the Snowflake branch generates a fixed 10,000-row block and filters
--- to max_date. The data spans about 100 days. 10,000 is overkill and
--- overkill is fine here.
+-- to max_date. The data spans 366 days (2025-11-19 to 2026-11-19).
+-- 10,000 is overkill and overkill is fine here.
 --
 with bounds as (
     select

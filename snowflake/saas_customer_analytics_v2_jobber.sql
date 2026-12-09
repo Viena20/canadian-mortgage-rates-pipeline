@@ -1,29 +1,27 @@
--- ============================================================================
 -- SaaS Customer Analytics v2 — Jobber-style home-service SaaS (synthetic data)
 -- Warehouse: LEARNING_WH | DB: SAAS_DB (RAW -> MARTS -> METRICS)
 -- Deterministic HASH-based generation: reproducible across runs.
 --
--- WHAT MAKES THIS "JOBBER-LIKE" (vs v1):
---   1. Plans named Core / Connect / Grow with included seats + paid extra
---      seats ($29/user/mo) — expansion comes from seats AND plan upgrades.
---   2. 14-day free trial funnel: CAC is spent per trial; paid CAC is derived
---      from trial->paid conversion by channel.
---   3. Seasonal businesses: Landscaping/Painting customers may PAUSE in winter
---      (Dec-Feb) and reactivate in March — the MRR bridge gains a
---      reactivation component. Snow Removal peaks in winter instead.
---   4. Downgrades exist (winter tier drops) so contraction is non-zero.
---   5. Jobs funnel: quotes -> won jobs -> GMV -> payments processed ->
---      payments revenue (take rate). Total revenue = subscription + payments.
---   6. "Active service provider" modelled under TWO definitions
---      (subscribed vs transacting) to show why the definition matters.
---   7. NRR/GRR use the standard definitions (exclude new-logo MRR).
+-- What makes this "Jobber-like" (vs v1):
+--   Plans named Core / Connect / Grow with included seats + paid extra
+--   seats ($29/user/mo) — expansion comes from seats AND plan upgrades.
+--   14-day free trial funnel: CAC is spent per trial; paid CAC is derived
+--   from trial->paid conversion by channel.
+--   Seasonal businesses: Landscaping/Painting customers may PAUSE in winter
+--   (Dec-Feb) and reactivate in March — the MRR bridge gains a
+--   reactivation component. Snow Removal peaks in winter instead.
+--   Downgrades exist (winter tier drops) so contraction is non-zero.
+--   Jobs funnel: quotes -> won jobs -> GMV -> payments processed ->
+--   payments revenue (take rate). Total revenue = subscription + payments.
+--   "Active service provider" modelled under TWO definitions
+--   (subscribed vs transacting) to show why the definition matters.
+--   NRR/GRR use the standard definitions (exclude new-logo MRR).
 --
 -- Grain of FACT_SUBSCRIPTION_MONTHLY: 1 row per ACTIVE (customer_id, month).
 -- Paused months have no row. Churn month M has no row; churned MRR is
 -- attributed to M using the last active MRR from M-1.
 -- MRR bridge identity (must hold every month):
---   ending = starting + new + expansion + reactivation - contraction - churned
--- ============================================================================
+--   ending = starting + new + expansion + reactivation - contraction - paused - churned
 
 USE WAREHOUSE LEARNING_WH;
 
@@ -32,10 +30,8 @@ CREATE SCHEMA IF NOT EXISTS SAAS_DB.RAW;
 CREATE SCHEMA IF NOT EXISTS SAAS_DB.MARTS;
 CREATE SCHEMA IF NOT EXISTS SAAS_DB.METRICS;
 
--- ---------------------------------------------------------------------------
--- 1. Raw inputs: plans (Jobber-style tiers + seats), customers, trials,
---    subscriptions
--- ---------------------------------------------------------------------------
+-- Raw inputs: plans (Jobber-style tiers + seats), customers, trials,
+-- subscriptions
 CREATE OR REPLACE TABLE SAAS_DB.RAW.PLANS (
   plan_id          INTEGER,
   plan_name        STRING,
@@ -147,7 +143,7 @@ WITH c AS (
     DATEADD('month', cu.lifetime_months, cu.signup_date) AS churn_date,
     CASE WHEN cu.will_upgrade_flag AND cu.initial_plan_id < 3
       THEN DATEADD('month', cu.upgrade_offset_months, cu.signup_date) END AS upgrade_date,
-    CASE WHEN cu.will_downgrade_flag AND cu.initial_plan_id > 1
+    CASE WHEN cu.will_downgrade_flag
       THEN DATEADD('month', cu.downgrade_offset_months, cu.signup_date) END AS downgrade_date
   FROM SAAS_DB.RAW.CUSTOMERS cu
   JOIN SAAS_DB.RAW.TRIALS t ON t.customer_id = cu.customer_id AND t.converted_flag
@@ -159,9 +155,22 @@ events AS (
   SELECT customer_id, upgrade_date, initial_plan_id + 1, 'upgrade' FROM c
    WHERE upgrade_date IS NOT NULL AND upgrade_date < churn_date AND upgrade_date < DATE '2026-01-01'
   UNION ALL
-  SELECT customer_id, downgrade_date, initial_plan_id - 1, 'downgrade' FROM c
+  -- Downgrade drops one tier from the plan held AT downgrade_date (an
+  -- upgrade that already happened counts), not from the signup plan.
+  -- A Core customer who upgraded to Connect downgrades back to Core.
+  SELECT customer_id, downgrade_date,
+    initial_plan_id
+      + CASE WHEN upgrade_date IS NOT NULL AND upgrade_date < churn_date
+               AND upgrade_date < DATE '2026-01-01' AND upgrade_date < downgrade_date
+             THEN 1 ELSE 0 END
+      - 1,
+    'downgrade' FROM c
    WHERE downgrade_date IS NOT NULL AND downgrade_date < churn_date AND downgrade_date < DATE '2026-01-01'
      AND (upgrade_date IS NULL OR downgrade_date > upgrade_date)
+     AND initial_plan_id
+      + CASE WHEN upgrade_date IS NOT NULL AND upgrade_date < churn_date
+               AND upgrade_date < DATE '2026-01-01' AND upgrade_date < downgrade_date
+             THEN 1 ELSE 0 END > 1
 ),
 periods AS (
   SELECT
@@ -191,10 +200,8 @@ SELECT
   event_type
 FROM periods;
 
--- ---------------------------------------------------------------------------
--- 2. Marts layer: dimensions, monthly subscription fact (with seats &
---    seasonal pauses), monthly jobs fact (quotes -> GMV -> payments)
--- ---------------------------------------------------------------------------
+-- Marts layer: dimensions, monthly subscription fact (with seats &
+-- seasonal pauses), monthly jobs fact (quotes -> GMV -> payments)
 CREATE OR REPLACE TABLE SAAS_DB.MARTS.DIM_CUSTOMER AS
 SELECT
   cu.customer_id,
@@ -206,7 +213,11 @@ SELECT
   DATE_TRUNC('month', cu.signup_date) AS cohort_month,
   cu.initial_plan_id,
   cu.initial_seats,
-  cu.lifetime_months,
+  -- Generation attribute: drives pause construction in
+  -- FACT_SUBSCRIPTION_MONTHLY. Metrics never read it directly —
+  -- paused vs churned is classified from observed returns.
+  -- (lifetime_months stays in RAW.CUSTOMERS only; nothing downstream
+  -- of the dimension referenced it.)
   cu.seasonal_pause_flag,
   t.converted_flag
 FROM SAAS_DB.RAW.CUSTOMERS cu
@@ -239,8 +250,7 @@ WITH active_months AS (
     DATEDIFF('month', DATE_TRUNC('month', cu.signup_date), d.month_start) AS tenure_months,
     cu.initial_seats + CASE WHEN cu.initial_seats >= 3
       THEN FLOOR(DATEDIFF('month', DATE_TRUNC('month', cu.signup_date), d.month_start) / 6)
-      ELSE 0 END AS seats,
-    (d.month_start = DATE_TRUNC('month', s.start_date)) AS is_period_start
+      ELSE 0 END AS seats
   FROM SAAS_DB.RAW.SUBSCRIPTIONS s
   JOIN SAAS_DB.MARTS.DIM_CUSTOMER cu ON cu.customer_id = s.customer_id
   JOIN SAAS_DB.MARTS.DIM_DATE d
@@ -261,8 +271,7 @@ SELECT
   p.monthly_price AS plan_mrr,
   GREATEST(a.seats - p.included_seats, 0) * p.extra_seat_price AS seat_mrr,
   p.monthly_price + GREATEST(a.seats - p.included_seats, 0) * p.extra_seat_price AS mrr,
-  a.tenure_months,
-  a.is_period_start
+  a.tenure_months
 FROM active_months a
 JOIN SAAS_DB.MARTS.DIM_PLAN p ON p.plan_id = a.plan_id;
 
@@ -321,9 +330,7 @@ SELECT
         * LEAST(0.20 + tenure_months * 0.02, 0.60) * 0.031 AS payments_revenue_usd
 FROM base;
 
--- ---------------------------------------------------------------------------
--- 3. Metrics layer
--- ---------------------------------------------------------------------------
+-- Metrics layer
 -- Per-customer month classification via calendar self-join.
 -- Every customer-month transition lands in exactly one bucket, which is what
 -- makes the bridge identity hold by construction.
@@ -342,23 +349,24 @@ WITH classified AS (
    AND p.month = DATEADD('month', -1, f.month)
 ),
 exits AS (
-  -- customers active in month M-1 but absent in M: paused vs churned.
-  -- A gap is "paused" if the customer returns later, or is a seasonal
-  -- pauser whose gap starts in pause season (window-edge guard).
+  -- Customers active in month M-1 but absent in M: paused vs churned.
+  -- A gap counts as paused ONLY if a later subscription month exists
+  -- (they actually returned). A Dec-Feb gap by a Landscaping/Painting
+  -- customer with no return is churn, not a pause — otherwise every
+  -- winter churn in those segments would be laundered into "paused"
+  -- and March would flatter reactivation. Classification uses observed
+  -- behaviour, never the generator's seasonal_pause_flag.
   SELECT
     DATEADD('month', 1, f.month) AS month,
-    SUM(CASE WHEN returns_later OR pause_guard THEN f.mrr ELSE 0 END) AS paused_mrr,
-    SUM(CASE WHEN returns_later OR pause_guard THEN 0 ELSE f.mrr END) AS churned_mrr,
-    SUM(CASE WHEN returns_later OR pause_guard THEN 0 ELSE 1 END) AS churned_logos
+    SUM(CASE WHEN returns_later THEN f.mrr ELSE 0 END) AS paused_mrr,
+    SUM(CASE WHEN returns_later THEN 0 ELSE f.mrr END) AS churned_mrr,
+    SUM(CASE WHEN returns_later THEN 0 ELSE 1 END) AS churned_logos
   FROM (
     SELECT
       f.*,
       EXISTS (SELECT 1 FROM SAAS_DB.MARTS.FACT_SUBSCRIPTION_MONTHLY l
-              WHERE l.customer_id = f.customer_id AND l.month > f.month) AS returns_later,
-      (cu.seasonal_pause_flag AND cu.segment IN ('Landscaping', 'Painting')
-       AND MONTH(DATEADD('month', 1, f.month)) IN (12, 1, 2)) AS pause_guard
+              WHERE l.customer_id = f.customer_id AND l.month > f.month) AS returns_later
     FROM SAAS_DB.MARTS.FACT_SUBSCRIPTION_MONTHLY f
-    JOIN SAAS_DB.MARTS.DIM_CUSTOMER cu ON cu.customer_id = f.customer_id
     WHERE NOT EXISTS (SELECT 1 FROM SAAS_DB.MARTS.FACT_SUBSCRIPTION_MONTHLY n
                       WHERE n.customer_id = f.customer_id
                         AND n.month = DATEADD('month', 1, f.month))
@@ -450,7 +458,7 @@ SELECT
 FROM SAAS_DB.MARTS.DIM_CUSTOMER cu
 GROUP BY cu.acquisition_channel;
 
--- Cohort retention among converted (paid) customers.
+-- Converted (paid) customers only; unconverted trials never enter a cohort.
 CREATE OR REPLACE TABLE SAAS_DB.METRICS.COHORT_RETENTION AS
 WITH cohorts AS (
   SELECT cohort_month, COUNT(*) AS cohort_size
@@ -548,9 +556,7 @@ SELECT
   ROUND(((r.subscription_revenue + p.payments_revenue) / r.paid_customers) / NULLIF(s.total_spend / NULLIF(s.converted, 0), 0), 2) AS ltv_to_cac_incl_payments
 FROM rev r, pay p, spend s;
 
--- ---------------------------------------------------------------------------
--- 4. Sanity & reconciliation checks
--- ---------------------------------------------------------------------------
+-- Sanity & reconciliation checks
 -- CHECK 1: row counts (expect customers 600, plans 3, months 24,
 -- subscriptions > converted customers, fact rows > 0, monthly_mrr 24)
 SELECT 'customers'     AS table_name, COUNT(*) AS n FROM SAAS_DB.MARTS.DIM_CUSTOMER
@@ -595,19 +601,25 @@ FROM SAAS_DB.METRICS.MONTHLY_MRR
 WHERE ABS(ending_mrr - (COALESCE(starting_mrr, 0) + net_new_mrr)) > 0.01
 ORDER BY month;
 
--- CHECK 5: cohort retention in [0,1] and non-increasing per cohort
--- (pauses can make retention dip then recover slightly; violations count
--- only increases ABOVE the previous month beyond tolerance -> expect 0
--- if pauses are excluded... pausers returning DO raise retention, so this
--- check counts those as informational: expect small number, all in March)
+-- CHECK 5: cohort retention bounds -> expect 0 rows outside [0,1]
 SELECT COUNT(*) AS retention_violations
+FROM SAAS_DB.METRICS.COHORT_RETENTION
+WHERE retention_pct < 0 OR retention_pct > 1;
+
+-- CHECK 5b: retention monotonicity (informational, not a gate).
+-- Pausers returning in March legitimately raise a cohort's retention,
+-- so increases are expected — but they should concentrate in March.
+-- An increase in any other month would mean the cohort math is wrong.
+SELECT
+  COUNT(*) AS retention_increases,
+  SUM(CASE WHEN MONTH(month) = 3 THEN 1 ELSE 0 END) AS increases_in_march
 FROM (
   SELECT
-    cohort_month, months_since_signup, retention_pct,
+    cohort_month, month, months_since_signup, retention_pct,
     LAG(retention_pct) OVER (PARTITION BY cohort_month ORDER BY months_since_signup) AS prev_retention
   FROM SAAS_DB.METRICS.COHORT_RETENTION
 )
-WHERE retention_pct < 0 OR retention_pct > 1;
+WHERE prev_retention IS NOT NULL AND retention_pct > prev_retention;
 
 -- CHECK 6: payments reconciliation -> expect 0
 SELECT COUNT(*) AS payments_mismatch_rows

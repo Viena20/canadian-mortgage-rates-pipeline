@@ -71,6 +71,8 @@ for month_i in range(18):
             amt = round(min(prog[3], prog[2]*rng.uniform(0.15,0.3)),2) if copay_approved else 0
             copays.append([patient_id, copay_date.isoformat(), "approved" if copay_approved else "denied", amt])
         if not started:
+            # keep the row at 8 fields: the header has discontinuation columns
+            enrollments[-1] = enrollments[-1] + ["", ""]
             continue
         # 30-day refill cycles. declining patients stretch their gaps over time, that drift is the signal
         cur = first_fill
@@ -99,8 +101,6 @@ for month_i in range(18):
             if rng.random() < p_disc:
                 disc_date = cur + timedelta(days=rng.randint(5,28))
                 disc_reason = rng.choices(DISC_REASONS, weights=[0.22,0.18,0.2,0.15,0.15,0.1])[0]
-                if disc_date <= END:
-                    enrollments[-1].extend([])  # placeholder
                 break
             cur = cur + timedelta(days=gap)
         # store discontinuation on enrollment row via separate list

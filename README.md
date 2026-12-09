@@ -32,7 +32,7 @@ Also: my first Snowflake login timed out at 120 seconds with `threads: 4` on a c
 
 `dim_date.sql` and `fact_mortgage_rates.sql` branch on `target.type` for date functions. I went back and forth on this. One codebase with two small branches, or two clean copies that drift apart in a month? Branches won. The business logic lives in one place.
 
-The snapshot (`snap_rate_types`) uses a check strategy on series labels. Labels live outside this pipeline, so if the Bank renames a series, I want a new version, not rewritten history. So far it has produced zero new rows. Nothing changed. Correct, if anticlimactic.
+The snapshot (`snap_rate_types`) uses a check strategy on series labels. Labels live outside this pipeline, so if the Bank renames a series, I want a new version, not rewritten history. `dim_rate_type` is built from the snapshot (one row per series version) and the fact resolves its key point-in-time, so a rename changes future rows only. So far the snapshot has produced zero new versions. Nothing changed. Correct, if anticlimactic.
 
 ## Run it yourself
 
@@ -66,7 +66,7 @@ snapshots/                SCD Type 2 on series labels
 snowflake/                full script, guide, session logs
 databricks/               gold layer port
 orchestration/dags/       the Airflow DAG
-data_quality/checks.sql   6 standalone checks, zero rows back = pass
+data_quality/checks.sql   6 data-quality checks (each returns a failing-row count; 0 = pass; last run 2026-12-08: all pass). They use dbt ref() — swap in a table name to run them standalone
 psp-analytics/            separate project, patient support program metrics (synthetic)
 ```
 

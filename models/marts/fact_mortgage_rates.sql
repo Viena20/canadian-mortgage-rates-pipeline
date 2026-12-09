@@ -1,21 +1,18 @@
 -- fact_mortgage_rates.sql — Fact table (Gold).
 -- Grain: one row per (observation_date, series_code).
--- This is the table Power BI should consume. All business logic that
--- used to live in DAX / Power Query lives here, upstream, where it can
--- be tested: the spreads are computed in SQL, not in a measure.
+-- This is the table Power BI should consume. The spreads are computed
+-- here, in tested SQL, not in a DAX measure.
 --
--- Measures stored as columns:
---   rate_pct            — the observed rate for that series on that date.
---   spread_vs_policy_pp — rate minus the policy rate on the same date.
---                         NULL for the policy series itself, and NULL when
---                         no policy observation exists for that date
---                         (weekly vs daily frequencies — do NOT forward-fill
---                         silently; a NULL spread is honest).
---   spread_vs_prime_pp  — rate minus prime on the same date (same NULL rule).
+-- The one rule worth repeating: a spread exists only when the reference
+-- rate exists on the SAME date. Weekly mortgage vs daily policy means
+-- some dates have no reference observation; the spread is then NULL.
+-- Forward-filling would invent a number and then forget it was
+-- invented. A NULL spread is honest.
 --
--- Surrogate keys join to dim_date / dim_rate_type / dim_geography.
--- In Fabric / T-SQL, replace md5() with HASHBYTES('MD5', ...) and
--- strftime() with FORMAT() — see dim_date.sql header.
+-- rate_type_key is resolved point-in-time against dim_rate_type: the
+-- series version whose [valid_from, valid_to) window contains the
+-- observation date. A label change therefore never rewrites what a
+-- past fact row meant.
 
 with base as (
     select
@@ -25,10 +22,6 @@ with base as (
     from {{ ref('stg_rates') }}
 ),
 
--- Policy and prime on the same date, for spread calculation.
--- A LEFT JOIN is deliberate: a weekly mortgage observation dated
--- 2026-11-11 has no policy observation that day if the policy series
--- did not publish — the spread is then NULL, not an invented value.
 reference_rates as (
     select
         observation_date,
@@ -59,19 +52,23 @@ joined as (
 )
 
 select
-    md5(cast(observation_date as varchar) || '|' || series_code) as mortgage_rate_key,
+    md5(cast(j.observation_date as varchar) || '|' || j.series_code) as mortgage_rate_key,
 {% if target.type == 'snowflake' %}
-    cast(to_char(observation_date, 'YYYYMMDD') as integer) as date_key,
+    cast(to_char(j.observation_date, 'YYYYMMDD') as integer) as date_key,
 {% else %}
-    cast(strftime(observation_date, '%Y%m%d') as integer) as date_key,
+    cast(strftime(j.observation_date, '%Y%m%d') as integer) as date_key,
 {% endif %}
-    md5(series_code) as rate_type_key,
+    d.rate_type_key,
     1 as geography_key,
-    observation_date,
-    series_code,
-    rate_pct,
-    policy_rate_pct,
-    prime_rate_pct,
-    spread_vs_policy_pp,
-    spread_vs_prime_pp
-from joined
+    j.observation_date,
+    j.series_code,
+    j.rate_pct,
+    j.policy_rate_pct,
+    j.prime_rate_pct,
+    j.spread_vs_policy_pp,
+    j.spread_vs_prime_pp
+from joined j
+left join {{ ref('dim_rate_type') }} d
+    on d.series_code = j.series_code
+   and j.observation_date >= d.valid_from
+   and (d.valid_to is null or j.observation_date < d.valid_to)

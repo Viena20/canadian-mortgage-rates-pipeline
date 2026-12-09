@@ -22,6 +22,12 @@ deduplicated as (
         series_label,
         rate_pct,
         source_system,
+        -- Silver has no ingested_at column, so duplicates are broken by
+        -- rate_pct: the lowest rate wins. Deterministic, so re-runs are
+        -- idempotent. Conflicting duplicates are rare by construction —
+        -- ingest.py dedupes keep-last within a batch and logs every
+        -- rejected row — so a conflict here means the API revised a
+        -- published value across batches; the ingest log is where to look.
         row_number() over (
             partition by observation_date, series_code
             order by rate_pct
