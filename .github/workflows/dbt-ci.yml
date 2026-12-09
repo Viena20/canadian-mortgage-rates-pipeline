@@ -1,8 +1,11 @@
 # CI for the mortgage-rates portfolio project.
 # What it proves: the whole pipeline still works from a clean checkout —
-# ingest from the live Bank of Canada Valet API, then dbt deps / run / test
-# against local DuckDB. No credentials anywhere: the dbt profile is
-# generated here and points at a local DuckDB file.
+# ingest from the live Bank of Canada Valet API, then dbt build (snapshot,
+# models and tests in DAG order) against local DuckDB. No credentials
+# anywhere: the dbt profile is generated here and points at a local
+# DuckDB file. dbt build, not run+test: dim_rate_type is built from the
+# snap_rate_types snapshot, and `dbt run` alone never creates it, so a
+# clean checkout fails with a missing snapshots schema.
 #
 # If the Valet API is unreachable, ingest exits non-zero and CI fails.
 # That is intentional: a pipeline that silently passes with stale data is
@@ -57,8 +60,5 @@ jobs:
       - name: dbt debug
         run: dbt debug --profiles-dir . --project-dir .
 
-      - name: dbt run
-        run: dbt run --profiles-dir . --project-dir .
-
-      - name: dbt test
-        run: dbt test --profiles-dir . --project-dir .
+      - name: dbt build (snapshot + models + tests)
+        run: dbt build --profiles-dir . --project-dir .
