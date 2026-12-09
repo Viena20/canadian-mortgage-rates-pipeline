@@ -67,8 +67,11 @@ snowflake/                full script, guide, session logs
 databricks/               gold layer port
 orchestration/dags/       the Airflow DAG
 data_quality/checks.sql   6 data-quality checks (each returns a failing-row count; 0 = pass; last run 2026-12-08: all pass). They use dbt ref() — swap in a table name to run them standalone
-psp-analytics/            separate project, patient support program metrics (synthetic)
 ```
+
+## Related projects
+
+Two sibling portfolio projects live in their own repos: [psp-analytics](https://github.com/Viena20/psp-analytics) (patient support program metrics on synthetic data) and [saas-customer-analytics](https://github.com/Viena20/saas-customer-analytics) (subscription metrics: MRR bridge, churn, NRR/GRR, LTV:CAC).
 
 ## What I'm not claiming
 
